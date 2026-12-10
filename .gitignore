@@ -1,0 +1,16 @@
+# patient data and outputs
+*.csv
+*.zip
+*.nii
+*.nii.gz
+*.nrrd
+*.dcm
+results/
+rcc_results*/
+rcc_m45/
+mpuh_images/
+
+# python and notebooks
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
