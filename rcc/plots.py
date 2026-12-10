@@ -72,7 +72,7 @@ def fig_distributions(X, y, names, top_n=12):
         except Exception:
             u, p = 0, 1.0
         st.append((i, p))
-    st.sort(key=lambda t: t[1])                 # rank by p, not by U
+    st.sort(key=lambda t: t[1])
     sel = st[:top_n]
     nc = 4; nr = (top_n + nc - 1)//nc
     fig, axes = plt.subplots(nr, nc, figsize=(nc*3.5, nr*3.5))

@@ -35,13 +35,12 @@ def run_cv(X_raw, y, models, n_folds=cfg.N_FOLDS, n_repeats=cfg.N_REPEATS,
     folds = make_folds(y, S.GROUPS, n_folds, n_repeats, seed)
     print(f"[CV] {n_folds} folds x {n_repeats} repeats = {len(folds)} paired estimates")
 
-    # fold-wise feature selection, done once and shared by every classifier
     fold_cols, fold_imp, fold_reports = [], [], []
     for k, (tr, _) in enumerate(folds):
         rep = {}
         cols, imp = select_features(X_raw[tr], y[tr], report=rep)
         fold_cols.append(cols); fold_imp.append(imp); fold_reports.append(rep)
-        if k < n_folds:                      # print the first repeat only
+        if k < n_folds:
             print(f"  fold {k+1}: {rep['retained']} features retained "
                   f"(nan {rep['all_nan']}, var {rep['low_var']}, "
                   f"cv {rep['high_cv']}, corr {rep['high_corr']})")
@@ -59,7 +58,7 @@ def run_cv(X_raw, y, models, n_folds=cfg.N_FOLDS, n_repeats=cfg.N_REPEATS,
 
     for name, pipe in models.items():
         print(f"\n  > {name}")
-        oof_p = np.full(len(y), np.nan)      # indexed by PATIENT, not by fold
+        oof_p = np.full(len(y), np.nan)
         for k, (tr, te) in enumerate(folds):
             cols, imp = fold_cols[k], fold_imp[k]
             nonnan = np.arange(X_raw.shape[1])[~np.all(np.isnan(X_raw[tr]), axis=0)]
@@ -81,7 +80,7 @@ def run_cv(X_raw, y, models, n_folds=cfg.N_FOLDS, n_repeats=cfg.N_REPEATS,
             prec, rec, _ = precision_recall_curve(y[te], ypr)
             pr_store[name].append((rec, prec, results[name][-1]["AUC-PR"]))
 
-            if k < cfg.N_FOLDS:      # one complete pass = each patient predicted once
+            if k < cfg.N_FOLDS:
                 oof_p[te] = ypr
 
         d = pd.DataFrame(results[name])
@@ -89,8 +88,6 @@ def run_cv(X_raw, y, models, n_folds=cfg.N_FOLDS, n_repeats=cfg.N_REPEATS,
               f"Sens={d['Sensitivity'].mean():.3f}  Spec={d['Specificity'].mean():.3f}  "
               f"MCC={d['MCC'].mean():.3f}  Brier={d['Brier Score'].mean():.3f}")
 
-        # built from the SAME predictions as the metrics above; patient order, so
-        # prob_store[...]["y_true"] == y and any vector from oof_predict() pairs with it
         oof_yp = (oof_p >= threshold).astype(int)
         prob_store[name] = {"y_true": y.tolist(), "y_prob": oof_p.tolist(),
                             "y_pred": oof_yp.tolist()}
@@ -240,7 +237,7 @@ def oof_shap(model_name, fold_ids=None):
     if not acc:
         return None
     nf = len(fold_ids)
-    allv = {f: v + [0.0] * (nf - len(v)) for f, v in acc.items()}   # zero where not selected
+    allv = {f: v + [0.0] * (nf - len(v)) for f, v in acc.items()}
     df = (pd.DataFrame({"feature": list(acc),
                         "mean_abs_shap": [np.mean(v) for v in allv.values()],
                         "sd_across_folds": [np.std(v, ddof=1) for v in allv.values()],

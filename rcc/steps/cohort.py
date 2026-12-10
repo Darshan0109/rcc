@@ -27,7 +27,6 @@ def locate_mpuh_csvs():
         pass
 
     def _csv_dir(root, max_depth=4):
-        # first folder under root holding at least 100 Patient*RCC.csv files
         root = Path(root)
         if not root.exists():
             return None
@@ -58,11 +57,10 @@ def locate_mpuh_csvs():
 @step()
 def load_mpuh():
     """Load the MPUH feature files, label each case and check the cohort counts."""
-    S.MULTI_SEGMENT = []          # files carrying more than one segment column
+    S.MULTI_SEGMENT = []
 
     S.master_df, S.y, raw_features, S.patient_ids, image_hashes = load_from_folder(cfg.DATA_DIR)
 
-    # SANITY GATE
     S.n_cc, S.n_ncc, S.n_tot = int((S.y == 1).sum()), int((S.y == 0).sum()), len(S.y)
     problems = []
     if S.n_tot != cfg.EXPECT_TOTAL: problems.append(f"total {S.n_tot} != {cfg.EXPECT_TOTAL}")
@@ -77,7 +75,6 @@ def load_mpuh():
             "label 1, the filenames use a token missing from NCC_TOKENS.")
     print(f"\n[OK] Cohort verified: {S.n_tot} files, {S.n_cc} ccRCC / {S.n_ncc} non-ccRCC.")
 
-    # shared source scans + manual exclusions (after the gate, so it checks the export)
     assert cfg.DUP_POLICY in ("drop", "group"), cfg.DUP_POLICY
     _pnum = lambda s: int(re.search(r"\d+", s).group()) if re.search(r"\d+", s) else 10**9
     keep = ~np.isin(S.patient_ids, cfg.DROP_FILES)
@@ -96,7 +93,7 @@ def load_mpuh():
     S.master_df = S.master_df[keep]
     S.y, image_hashes = S.y[keep], image_hashes[keep]
     S.patient_ids = [p for p, k in zip(S.patient_ids, keep) if k]
-    S.GROUPS = pd.factorize(image_hashes)[0]          # one id per source scan
+    S.GROUPS = pd.factorize(image_hashes)[0]
     S.n_cc, S.n_ncc, S.n_tot = int((S.y == 1).sum()), int((S.y == 0).sum()), len(S.y)
     print(f"[COHORT] DUP_POLICY='{cfg.DUP_POLICY}': {S.n_tot} records ({S.n_cc} ccRCC / {S.n_ncc} non-ccRCC), "
           f"{len(np.unique(S.GROUPS))} independent source scans")
@@ -114,7 +111,6 @@ def build_feature_matrix():
     S.X_all = S.master_df.values.astype(float)
     S.feature_names_all = S.master_df.columns.tolist()
 
-    # Descriptive pass over the whole cohort (figures only, never fed to classifiers)
     S.full_report = {}
     _cols_full, _imp_full = select_features(S.X_all, S.y, report=S.full_report)
     _nonnan = ~np.all(np.isnan(S.X_all), axis=0)

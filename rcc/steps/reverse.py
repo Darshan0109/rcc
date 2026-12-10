@@ -60,7 +60,6 @@ def reverse_direction():
         rev.to_csv(S.OUT / "table47_reverse_kits_to_mpuh.csv", index=False)
         rev_lrt.to_csv(S.OUT / "table48_reverse_lrt.csv", index=False)
 
-        # pooled KiTS23 CV (no block term), held-out predictions scored within each block
         REPS = 3
         Pp = {s: np.zeros((REPS, len(S.yk))) for s in ["Attenuation", "Attenuation + texture"]}
         for r in range(REPS):

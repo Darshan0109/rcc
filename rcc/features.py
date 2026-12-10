@@ -41,23 +41,23 @@ def select_features(X_tr, y_tr=None, report=None, use_cv_filter=None):
         use_cv_filter = cfg.USE_CV_FILTER
     cols = np.arange(X_tr.shape[1])
 
-    keep = ~np.all(np.isnan(X_tr), axis=0)          # all-NaN
+    keep = ~np.all(np.isnan(X_tr), axis=0)
     cols = cols[keep]; Xa = X_tr[:, cols]
     n_nan = int((~keep).sum())
 
     imputer = SimpleImputer(strategy="median")
     Xa = imputer.fit_transform(Xa)
 
-    keep = ~nzv_mask(Xa)                             # near-zero variance (unit-free rule)
+    keep = ~nzv_mask(Xa)
     cols = cols[keep]; Xa = Xa[:, keep]
     n_var = int((~keep).sum())
 
     means = np.abs(np.mean(Xa, axis=0)); sds = np.std(Xa, axis=0)
-    cv = np.where(means > 1e-6, sds / means, sds)    # CV stability
+    cv = np.where(means > 1e-6, sds / means, sds)
     keep = cv <= cfg.CV_THRESH
     if not use_cv_filter:
         keep[:] = True
-    if keep.sum() < cfg.MIN_FEATURES:                    # guard: filter too aggressive
+    if keep.sum() < cfg.MIN_FEATURES:
         loosened = np.quantile(cv, 0.5)
         keep = cv <= max(cfg.CV_THRESH, loosened)
         if report is not None:

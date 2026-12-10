@@ -35,7 +35,7 @@ class SafeSMOTE(SMOTE):
     def fit_resample(self, X, y):
         n_min = min(Counter(y).values())
         if n_min < 2:
-            return X, y                       # nothing to interpolate
+            return X, y
         self.k_neighbors = max(1, min(5, n_min - 1))
         return super().fit_resample(X, y)
 
@@ -88,13 +88,11 @@ def get_models(n_cc, n_ncc, use_smote=None, use_class_weight=None, mlp_early_sto
 def _one_se(cv, kind):
     """Simplest candidate whose inner log-loss is within one SE of the best.
     (AUC cannot see over-shrinkage, so it would always pick the strongest penalty.)"""
-    # Scores are rounded to 4 decimals so that rounding noise between machines cannot
-    # change which setting is chosen.
     mean = np.round(cv["mean_test_score"], 4); n = sum(k.startswith("split") and k.endswith("test_score") for k in cv)
     se = np.round(cv["std_test_score"] / np.sqrt(n), 4)
     ok = np.where(mean >= mean.max() - se[mean.argmax()])[0]
     P = [cv["params"][j] for j in ok]
-    if kind == "LR":                      # strongest regularisation = smallest C
+    if kind == "LR":
         return min(P, key=lambda p: p["clf__C"])
     return max(P, key=lambda p: (p["clf__min_samples_leaf"], p["clf__max_features"] == "sqrt"))
 
@@ -111,7 +109,7 @@ def fit_tuned(kind, Xtr, ytr, gtr, arm=None, rule="one_se"):
         est = RandomForestClassifier(n_estimators=cfg.RF_TREES, class_weight=cw, n_jobs=-1, random_state=cfg.SEED)
         grid, nin = cfg.RF_GRID, 3
     pipe = ImbPipeline(steps + [("clf", est)])
-    gs = GridSearchCV(pipe, grid, scoring="neg_log_loss", refit=False, n_jobs=-1,   # proper scoring rule
+    gs = GridSearchCV(pipe, grid, scoring="neg_log_loss", refit=False, n_jobs=-1,
                       cv=StratifiedGroupKFold(nin, shuffle=True, random_state=cfg.SEED))
     gs.fit(Xtr, ytr, groups=gtr)
     cv = gs.cv_results_

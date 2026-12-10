@@ -28,7 +28,6 @@ def comparator_and_reextraction():
     cfg.M45_DIR.mkdir(parents=True, exist_ok=True)
 
     print("=" * 78 + "\nLikelihood-ratio test against the logistic-regression attenuation score\n" + "=" * 78)
-    # Each random-forest texture score added to the logistic-regression attenuation score
     m2_rows = []
     def _m2(tested, trained, idx, yv, P_lr_att, P_rf_att, P_rf_score, score_name, X_test):
         comps = {"LR attenuation score": _logit(P_lr_att[idx])}
@@ -53,7 +52,6 @@ def comparator_and_reextraction():
     print(m2.to_string(index=False))
     m2.to_csv(S.OUT / "table51_m2_lrt_comparators.csv", index=False)
 
-    # MPUH manifest
     def build_mpuh_manifest(root, out_csv):
         """Match each MPUH patient (the CSV stems in patient_ids) to a CT and a tumour mask
     under `root`, by the patient number in the file or folder name. A mask is a file
@@ -64,7 +62,7 @@ def comparator_and_reextraction():
         dicom_dirs = sorted({p.parent for p in root.rglob("*") if p.is_file() and
                              (p.suffix.lower() == ".dcm" or (p.suffix == "" and p.stat().st_size > 50000))})
         is_mask = lambda p: any(t in p.name.lower() for t in ("seg", "label", "mask"))
-        def num_in(path):          # numbers in the path below root, as whole tokens
+        def num_in(path):
             return set(int(n) for n in re.findall(r"(?<!\d)(\d{1,4})(?!\d)", str(path.relative_to(root))))
         rows, missing = [], []
         for pid in S.patient_ids:
@@ -133,8 +131,6 @@ def comparator_and_reextraction():
         assert not miss_k, f"{len(miss_k)} KiTS23 cases missing from KiTS23_m45.csv, e.g. {miss_k[:5]}"
         mp45, kt45 = mp45.loc[S.patient_ids], kt45.loc[k_ids]
 
-        # Pairing check: the re-extracted tumour must be the tumour in the original features.
-        # Resampling moves the mean by a few HU at most; a large gap means a wrong image or mask.
         for name, X0, d in [("MPUH", S.X_all, mp45), ("KiTS23", S.Xk, kt45)]:
             j = S.feature_names_all.index("original__firstorder__Mean")
             v0 = S.feature_names_all.index("original__shape__VoxelVolume")
@@ -146,7 +142,6 @@ def comparator_and_reextraction():
             if len(bad):
                 print("   check these before trusting M4/M5:", list(d.index[bad][:20]))
 
-        # Reference tissue: missing values get the cohort median, and the count is reported
         def _ref(d, col):
             v = d[col].astype(float).values
             print(f"   {col}: {np.isnan(v).sum()} missing of {len(v)}, median {np.nanmedian(v):.0f} HU")
@@ -160,7 +155,7 @@ def comparator_and_reextraction():
 
         NF = len(S.feature_names_all)
         NORM_IDX = np.arange(NF, NF + len(S.ATT_IDX))
-        Xm_norm = np.c_[S.X_all, _norm(S.X_all, cort_m)]      # texture columns unchanged; 4 normalised attenuation columns appended
+        Xm_norm = np.c_[S.X_all, _norm(S.X_all, cort_m)]
         Xk_norm = np.c_[S.Xk, _norm(S.Xk, cort_k)]
         Xm_iso = mp45[S.feature_names_all].values.astype(float)
         Xk_iso = kt45[S.feature_names_all].values.astype(float)
@@ -195,7 +190,6 @@ def comparator_and_reextraction():
                 A = X[:, cols].astype(float).copy(); med = np.nanmedian(A, axis=0); bad = np.isnan(A)
                 A[bad] = np.take(med, np.where(bad)[1]); return A
 
-            # within MPUH: nested CV on the same folds as the main H1 analysis
             P = {}
             for kind, n_rep in [("LR", M45_LR_REPEATS), ("RF", M45_RF_REPEATS)]:
                 acc = defaultdict(lambda: np.zeros((n_rep, len(S.y))))
@@ -211,7 +205,6 @@ def comparator_and_reextraction():
                 print(f"  [{label}] within MPUH, {kind} done", flush=True)
             report("within MPUH", S.y, P, att_matrix(Xm, att))
 
-            # MPUH -> KiTS23, frozen
             P, ALL = {}, np.arange(len(S.y))
             for kind in ["LR", "RF"]:
                 for s, cols in sets(Xm).items():
@@ -219,7 +212,6 @@ def comparator_and_reextraction():
                     m, _ = fit_tuned(kind, A, S.y, S.GROUPS); P[(kind, s)] = _prob(m, B)
             report("MPUH -> KiTS23", S.yk, P, att_matrix(Xkk, att))
 
-            # KiTS23 -> MPUH, frozen (post hoc)
             P, ALLK = {}, np.arange(len(S.yk))
             for kind in ["LR", "RF"]:
                 for s, cols in sets(Xkk).items():
@@ -260,7 +252,6 @@ def kits23_feature_variants():
     assert not miss, f"{len(miss)} KiTS23 cases missing from KiTS23_m45.csv, e.g. {miss[:5]}; rerun the extraction"
     kt = kt.loc[k_ids]
 
-    # pairing check against the original features
     j = S.feature_names_all.index("original__firstorder__Mean"); v = S.feature_names_all.index("original__shape__VoxelVolume")
     gap = np.abs(S.Xk[:, j] - kt["original__firstorder__Mean"].values)
     vr = kt["original__shape__VoxelVolume"].values / S.Xk[:, v]

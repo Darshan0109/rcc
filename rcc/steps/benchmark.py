@@ -160,18 +160,17 @@ def benchmark_figures():
 @step()
 def cache_folds():
     """Shared fold cache and helpers used by the analyses below."""
-    S.FOLDS = make_folds(S.y, S.GROUPS)                 # identical to run_cv's splits
+    S.FOLDS = make_folds(S.y, S.GROUPS)
     S.FOLD_COLS, S.FOLD_IMP, S.FOLD_NONNAN, S.FOLD_REP = [], [], [], []
     for _tr, _ in S.FOLDS:
         _rep = {}
         _c, _i = select_features(S.X_all[_tr], S.y[_tr], report=_rep)
         S.FOLD_COLS.append(_c); S.FOLD_IMP.append(_i); S.FOLD_REP.append(_rep)
         S.FOLD_NONNAN.append(np.arange(S.X_all.shape[1])[~np.all(np.isnan(S.X_all[_tr]), axis=0)])
-    S.FIRST_PASS = list(range(cfg.N_FOLDS))          # one complete pass = each patient predicted once
+    S.FIRST_PASS = list(range(cfg.N_FOLDS))
     print(f"[FOLDS] {len(S.FOLDS)} folds cached "
           f"({cfg.N_FOLDS} x {cfg.N_REPEATS}); identical splits to run_cv (same seed)")
 
-    # reference model for every downstream analysis
     S.REF = getattr(S, "best_model", "Random Forest")
     print(f"[REF] reference classifier for CI / SHAP / DCA / threshold work: {S.REF}")
 
@@ -255,7 +254,7 @@ def confidence_intervals():
 @step(skip_if="SKIP_MPUH_ANALYSES")
 def nested_cv():
     """Nested cross-validation with an inner hyperparameter search (20 to 40 min on one CPU core)."""
-    NESTED_FOLDS  = S.FIRST_PASS          # one complete outer pass; extend for tighter SDs
+    NESTED_FOLDS  = S.FIRST_PASS
     INNER_CV      = StratifiedGroupKFold(3, shuffle=True, random_state=cfg.SEED)
 
     nested_rows, nested_params, nested_prob = [], {}, {}
@@ -266,7 +265,7 @@ def nested_cv():
             if grid is None or (cfg.NESTED_MODELS and name not in cfg.NESTED_MODELS):
                 continue
             base = clone(pipe)
-            try:                                    # avoid nested thread oversubscription
+            try:
                 base.set_params(clf__n_jobs=1)
             except ValueError:
                 pass
@@ -324,7 +323,7 @@ def permutation_test():
     print(f"[PERM] {cfg.N_PERM} label shuffles x {cfg.N_FOLDS} folds for {S.REF} ...")
     for b in range(cfg.N_PERM):
         y_sh = rng_perm.permutation(S.y)
-        p = oof_predict(S.models[S.REF], y_use=y_sh)          # filters are label-independent
+        p = oof_predict(S.models[S.REF], y_use=y_sh)
         perm_aucs.append(roc_auc_score(y_sh, p))
         if (b + 1) % 25 == 0:
             print(f"  {b+1}/{cfg.N_PERM}", end="\r")
@@ -410,11 +409,11 @@ def baselines():
 @step(skip_if="SKIP_MPUH_ANALYSES")
 def matched_classifier():
     """Same classifier, different feature sets."""
-    MATCHED_REPEATS = cfg.N_REPEATS          # AUC mean +- SD over repeats; DeLong on the first pass
+    MATCHED_REPEATS = cfg.N_REPEATS
 
     FOLD_COLS_NOCV = [select_features(S.X_all[tr], use_cv_filter=not cfg.USE_CV_FILTER)[0] for tr, _ in S.FOLDS]
     _att = list(S.ATTEN)
-    FEATURE_SETS = {                     # first entry is the reference for DeLong
+    FEATURE_SETS = {
         "Attenuation (4)":            lambda k: _att,
         "Filtered set (as reported)": lambda k: S.FOLD_COLS[k],
         "Attenuation + filtered set": lambda k: sorted(set(_att) | set(S.FOLD_COLS[k].tolist())),
@@ -549,7 +548,6 @@ def shap_and_learning_curve():
         ax.set_title(f"Out-of-fold feature attribution — {SHAP_MODEL}")
         _save(fig, "fig_shap_out_of_fold")
 
-    # learning curve: is 135 patients near the plateau?
     common_idx = np.array(sorted(set.intersection(*S.sel_sets))) if S.sel_sets else np.array([])
     if len(common_idx) >= 3:
         Xc = _impute_cols(S.X_all, np.arange(len(S.y)), common_idx.tolist())
@@ -579,7 +577,7 @@ def shap_and_learning_curve():
 @step(skip_if="SKIP_MPUH_ANALYSES")
 def imbalance_arms():
     """Imbalance correction: four arms."""
-    _abl_folds = list(range(cfg.N_FOLDS))     # one complete pass per repeat
+    _abl_folds = list(range(cfg.N_FOLDS))
     _abl_rows, S._abl_probs = [], {}
     for arm, kw in cfg.ARMS.items():
         arm_models = get_models(S.n_cc, S.n_ncc, **kw)
@@ -667,7 +665,6 @@ def imbalance_audit():
     print(audit_df.to_string(index=False))
     audit_df.to_csv(S.OUT / "table23_imbalance_effective_weights.csv", index=False)
 
-    # arms that produced numerically identical predictions are one intervention, not two
     dup_rows = []
     for name in S.abl_auc.index:
         arms = [a for a in cfg.ARMS if (a, name) in S._abl_probs]

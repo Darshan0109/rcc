@@ -7,34 +7,27 @@ from pathlib import Path
 
 import numpy as np
 
-# Paths
-DATA_DIR   = "/content/rcc study csv updated"     # folder of MPUH PyRadiomics CSVs
-KITS_CSV   = "/content/drive/MyDrive/kits_out/kits23_features_with_phase.csv"   # None skips KiTS23
+DATA_DIR   = "/content/rcc study csv updated"
+KITS_CSV   = "/content/drive/MyDrive/kits_out/kits23_features_with_phase.csv"
 OUTPUT_DIR = "results"
-META_CSV   = None          # optional CSV: file (CSV stem), phase, subtype, age, sex
+META_CSV   = None
 
-# Cross-validation
 SEED       = 42
 THRESHOLD  = 0.50
 N_FOLDS    = 5
-N_REPEATS  = 10            # 5 x 10 = 50 paired fold estimates
+N_REPEATS  = 10
 
-# Cohort
-DROP_FILES = []            # CSV stems to exclude, e.g. ["Patient99_ccRCC"]
-DUP_POLICY = "drop"        # records sharing a source scan: "drop" keeps the lowest patient number,
-                           # "group" keeps both but never splits them across train and test
-EXPECT_TOTAL, EXPECT_CC, EXPECT_NCC = 135, 103, 32   # feature files before duplicate removal
+DROP_FILES = []
+DUP_POLICY = "drop"
+EXPECT_TOTAL, EXPECT_CC, EXPECT_NCC = 135, 103, 32
 
-# Primary analysis
-PRIMARY_SMOTE = False      # primary analyses use no imbalance correction (tested in H2)
+PRIMARY_SMOTE = False
 PRIMARY_CW    = False
-USE_CV_FILTER = False      # dispersion filter, sensitivity analysis only
-H1_REPEATS_LR = 10         # cross-validation repeats for H1
+USE_CV_FILTER = False
+H1_REPEATS_LR = 10
 H1_REPEATS_RF = 3
-H1_BOOT       = 2000       # bootstrap resamples for AUC and delta-AUC intervals
+H1_BOOT       = 2000
 
-# Reference classifier for downstream analyses: "pooled" (AUC of the pooled out-of-fold
-# predictions) or "fold" (mean of the fold-level AUCs)
 REF_BY = "pooled"
 
 ARMS = {
@@ -44,7 +37,6 @@ ARMS = {
     "neither":               dict(use_smote=False, use_class_weight=False),
 }
 
-# Set to True to skip a group of steps, e.g. when rerunning only the later sections
 SKIP_MPUH_ANALYSES       = False
 SKIP_PENALTY_SENSITIVITY = False
 SKIP_PROVENANCE          = False
@@ -53,44 +45,39 @@ SKIP_PREDICTION_EXPORT   = False
 PALETTE = ["#2C6FAC", "#E05C2A", "#3A9A6E", "#9B3FA0",
            "#D4A017", "#1D7A8C", "#C0392B", "#27AE60", "#884EA0"]
 
-# Optional libraries
 try:
-    from xgboost import XGBClassifier  # noqa: F401
+    from xgboost import XGBClassifier
     HAS_XGB = True
 except ImportError:
     HAS_XGB = False; print("[WARN] xgboost missing")
 try:
-    from lightgbm import LGBMClassifier  # noqa: F401
+    from lightgbm import LGBMClassifier
     HAS_LGB = True
 except ImportError:
     HAS_LGB = False; print("[WARN] lightgbm missing")
 try:
-    import shap  # noqa: F401
+    import shap
     HAS_SHAP = True
 except ImportError:
     HAS_SHAP = False; print("[WARN] shap missing")
 
 
-# Cohort files
 ROOTS = ["/content", "/content/drive/MyDrive"]
 NCC_TOKENS = ["ncrcc", "nccrcc", "non-ccrcc", "non_ccrcc", "nonccrcc",
               "prcc", "papillary", "chrcc", "chromophobe", "oncocytoma",
               "translocation", "tfe3", "tubulocystic", "sarcomatoid",
               "unclassified", "wilms", "nephroblastoma", "mcrn", "acd"]
 
-# Feature filters
 VAR_THRESH, CV_THRESH, CORR_THRESH = 0.01, 1.0, 0.95
-MIN_FEATURES = 5      # if a filter would leave fewer than this, it is relaxed + reported
-NZV_FREQ_CUT, NZV_UNIQUE_CUT = 19.0, 10.0      # caret::nearZeroVar defaults (95/5, 10%)
+MIN_FEATURES = 5
+NZV_FREQ_CUT, NZV_UNIQUE_CUT = 19.0, 10.0
 
-# Statistics
-CAL_BOOT = 1000      # bootstrap resamples for the slope / intercept CIs
+CAL_BOOT = 1000
 N_BOOT = 2000
 
-# Nested cross-validation and supporting analyses
 RUN_NESTED    = True
-N_ITER        = 15                  # candidates sampled per outer fold
-NESTED_MODELS = None                # None = all; or e.g. ["Random Forest", "XGBoost"]
+N_ITER        = 15
+NESTED_MODELS = None
 GRIDS = {
     "Logistic Regression": {"clf__C": np.logspace(-3, 2, 12),
                             "clf__l1_ratio": [0.0, 0.25, 0.5, 0.75, 1.0]},
@@ -127,10 +114,9 @@ GRIDS = {
 N_PERM = 200
 MATCHED_MODELS  = ["Logistic Regression", "Random Forest"]
 TREE_MODELS = ["Random Forest", "Gradient Boosting", "XGBoost", "LightGBM", "AdaBoost"]
-ABLATION_REPEATS = 3          # 5 x 3 = 15 folds per arm; four arms
+ABLATION_REPEATS = 3
 PHASE_REPEATS = 5
 
-# Hypotheses
 SET_ORDER = ["Attenuation", "Texture only", "Attenuation + texture",
              "Attenuation + shape", "Radiomic set"]
 LR_C = np.logspace(-3, 3, 13)
@@ -138,17 +124,15 @@ RF_GRID = {"clf__min_samples_leaf": [1, 3, 5], "clf__max_features": ["sqrt", 0.5
 RF_TREES = 300
 KITS_CV_REPEATS = 3
 
-# Sensitivity analyses: re-extraction
-M45_DIR         = Path("/content/drive/MyDrive/rcc_m45")   # extraction output, keep on your own Drive
-MPUH_MANIFEST   = "/content/drive/MyDrive/rcc_m45/mpuh_manifest.csv"   # columns: file, image, mask
-MPUH_TUMOUR_LABEL = 1        # segment 1 is the index tumour
-MPUH_IMAGE_DIR  = "/content/drive/MyDrive/mpuh_images"   # MPUH CTs and segmentations; builds the manifest
-ISO_MM          = 1.0        # isotropic voxel size (mm)
-KITS_KIDNEY     = "label"    # "label": KiTS kidney label; "ts": TotalSegmentator, as at MPUH
-RUN_EXTRACTION  = True       # False once both CSVs are complete
-CORTEX_NORM     = "difference"    # "difference": tumour HU minus cortex HU; "ratio": tumour / cortex
-# Re-extraction script, run as a separate process
+M45_DIR         = Path("/content/drive/MyDrive/rcc_m45")
+MPUH_MANIFEST   = "/content/drive/MyDrive/rcc_m45/mpuh_manifest.csv"
+MPUH_TUMOUR_LABEL = 1
+MPUH_IMAGE_DIR  = "/content/drive/MyDrive/mpuh_images"
+ISO_MM          = 1.0
+KITS_KIDNEY     = "label"
+RUN_EXTRACTION  = True
+CORTEX_NORM     = "difference"
 EXTRACT_PY = (Path(__file__).resolve().parents[1] / "scripts" / "extract_m45_features.py").read_text()
 KO_DIR      = Path("/content/drive/MyDrive/rcc_m45")
-KO_REPEATS  = 3                    # 5-fold CV repeats, as in the pooled KiTS23 analysis
-KO_NORM     = "difference"         # "difference": tumour HU minus cortex HU; "ratio": tumour / cortex
+KO_REPEATS  = 3
+KO_NORM     = "difference"

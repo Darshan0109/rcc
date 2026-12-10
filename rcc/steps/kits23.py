@@ -41,9 +41,7 @@ def validate_on_kits23():
         S.phase_k = S.KITS["phase_est"].astype(str).values if "phase_est" in S.KITS else np.array(["unknown"] * len(S.yk))
         pi_ext, S.pi_int = float(S.yk.mean()), float(S.y.mean())
 
-        # cohort description
         vol = S.KITS["original__shape__VoxelVolume"] / 1000.0
-        # KiTS NIfTI files store the slice axis first, so the larger spacing is the slice thickness
         S.KITS["slice_mm"] = S.KITS[["spacing_x", "spacing_z"]].max(axis=1) if "spacing_x" in S.KITS else S.KITS.get("spacing_z")
         S.KITS["pixel_mm"] = S.KITS[["spacing_x", "spacing_z"]].min(axis=1) if "spacing_x" in S.KITS else np.nan
         desc = pd.DataFrame({
@@ -62,7 +60,6 @@ def validate_on_kits23():
         print("[EXTERNAL] KiTS23 cohort\n", desc.to_string(index=False))
         desc.to_csv(S.OUT / "table33_kits_cohort.csv", index=False)
 
-        # freeze models trained on all MPUH patients
         S.ALL_TR = np.arange(len(S.y))
         S.SETS_ALL = h1_sets(S.X_all)
         S.EXT_P, EXT_PARAMS = {}, {}
@@ -71,11 +68,10 @@ def validate_on_kits23():
                 m, best = fit_tuned(kind, _impute_cols(S.X_all, S.ALL_TR, list(cols)), S.y, S.GROUPS)
                 S.EXT_P[(kind, s, "none")] = _prob(m, impute_ext(list(cols)))
                 EXT_PARAMS[(kind, s)] = best
-        for arm in ["SMOTE only", "class weights only"]:       # H2 at a new prevalence
+        for arm in ["SMOTE only", "class weights only"]:
             m, _ = fit_tuned("LR", _impute_cols(S.X_all, S.ALL_TR, list(S.ATT_IDX)), S.y, S.GROUPS, arm=cfg.ARMS[arm])
             S.EXT_P[("LR", "Attenuation", arm)] = _prob(m, impute_ext(list(S.ATT_IDX)))
 
-        # H1 external: discrimination and increment
         rows = []
         for kind in ["LR", "RF"]:
             ref = S.EXT_P[(kind, "Attenuation", "none")]
@@ -102,14 +98,12 @@ def validate_on_kits23():
         lrt_ext = pd.DataFrame(lrt_ext)
         print("\n[H1 external] attenuation score + texture score, likelihood-ratio test\n", lrt_ext.to_string(index=False))
         lrt_ext.to_csv(S.OUT / "table35_h1_lrt_external.csv", index=False)
-        # saved so every number can be traced and recomputed without refitting
         pd.DataFrame([{"classifier": k[0], "set": k[1], **v} for k, v in EXT_PARAMS.items()]).to_csv(
             S.OUT / "frozen_mpuh_models_settings.csv", index=False)
         pd.DataFrame({f"{k[0]} | {k[1]} | {k[2]}": v for k, v in S.EXT_P.items()}, index=S.KITS["case_id"]).to_csv(
             S.OUT / "frozen_mpuh_models_kits_predictions.csv")
         print("[EXTERNAL] chosen settings:", {f"{k[0]}, {k[1]}": v for k, v in EXT_PARAMS.items()})
 
-        # H3: calibration at a different prevalence
         shift = float(_logit(pi_ext) - _logit(S.pi_int))
         rows = []
         for key, p in S.EXT_P.items():
@@ -128,7 +122,6 @@ def validate_on_kits23():
         print(h3.to_string(index=False))
         h3.to_csv(S.OUT / "table36_h3_external_calibration.csv", index=False)
 
-        # H4: phase
         if (S.phase_k != "unknown").any():
             known = S.phase_k != "unknown"
             tab = pd.crosstab(pd.Series(S.phase_k[known], name="phase"),
@@ -204,7 +197,6 @@ def kits23_cross_validation():
 @step(skip_if="SKIP_PENALTY_SENSITIVITY")
 def penalty_rule_sensitivity():
     """H2 with the tuned attenuation model, and penalty-rule sensitivity."""
-    # H2 internal
     S.pi_int = float(S.y.mean()); h2_pred = float(_logit(S.pi_int))
     att_only = lambda Xtr: {"Attenuation": S.ATT_IDX}
     H2_P = {arm: nested_lr(att_only, cfg.ARMS[arm], "one_se")[0]["Attenuation"]
@@ -229,7 +221,6 @@ def penalty_rule_sensitivity():
     print(h2b.to_string(index=False))
     h2b.to_csv(S.OUT / "table40_h2_internal_tuned.csv", index=False)
 
-    # penalty-rule sensitivity (internal)
     lo_C, hi_C = cfg.LR_C.min(), cfg.LR_C.max(); rows = []
     for rule in ["one_se", "min_logloss"]:
         P, Cs = nested_lr(h1_sets, S.PRIMARY_ARM, rule)
@@ -251,7 +242,6 @@ def penalty_rule_sensitivity():
     print(c_sens.to_string(index=False))
     c_sens.to_csv(S.OUT / "table41_lr_penalty_rule_internal.csv", index=False)
 
-    # penalty-rule sensitivity (KiTS, frozen models)
     if S.KITS is not None:
         rows = []
         for rule in ["one_se", "min_logloss"]:
@@ -285,7 +275,6 @@ def phase_from_provenance():
         block = np.where(cid < 300, "KiTS19 block (CM by design)", "newer KiTS23 cases (mixed)")
         old = cid < 300
 
-        # 1. does the estimator agree with provenance?
         tab = pd.crosstab(pd.Series(block, name="provenance"), pd.Series(S.phase_k, name="estimated phase"), margins=True)
         print("[provenance] estimated phase against provenance\n", tab.to_string())
         known_old = old & (S.phase_k != "unknown")
@@ -301,7 +290,6 @@ def phase_from_provenance():
         print(pd.DataFrame({"block": block, "class": S.yk, "HU": S.KITS["original__firstorder__Mean"]})
               .groupby(["block", "class"]).HU.median().unstack().round(1).to_string())
 
-        # 2. H4 and H1 with frozen MPUH models, by provenance block
         rows = []
         for name, idx in [("KiTS19 block (CM by design)", np.where(old)[0]),
                           ("newer KiTS23 cases (mixed)", np.where(~old)[0]),
@@ -326,7 +314,6 @@ def phase_from_provenance():
         print("\n[provenance] frozen MPUH models by provenance block\n", h4p.to_string(index=False))
         h4p.to_csv(S.OUT / "table45_h1_h4_by_provenance_frozen.csv", index=False)
 
-        # 3. tuned LR refitted inside KiTS23, block as covariate and within the KiTS19 block
         REPS = 3
         def kits_cv(idx, cov=None):
             out = {s: np.zeros((REPS, len(idx))) for s in ["Attenuation", "Attenuation + texture"]}

@@ -12,12 +12,12 @@ from rcc.features import cols_named
 def label_from_stem(stem: str):
     """Return (label, matched_token). label 1 = ccRCC, 0 = non-ccRCC."""
     s = stem.lower().replace(" ", "")
-    for tok in cfg.NCC_TOKENS:                 # negatives first — order is the whole fix
+    for tok in cfg.NCC_TOKENS:
         if tok in s:
             return 0, tok
     if "ccrcc" in s or "clearcell" in s:
         return 1, "ccrcc"
-    return None, None                      # unrecognised -> surfaced, not guessed
+    return None, None
 
 
 def parse_pyradiomics_csv(filepath: Path) -> dict:
@@ -25,9 +25,6 @@ def parse_pyradiomics_csv(filepath: Path) -> dict:
         df = pd.read_csv(filepath, header=0)
     except Exception:
         df = pd.read_csv(filepath, header=None)
-    # Select by NAME where the header is standard, falling back to the first four
-    # columns otherwise. Multi-segment exports carry extra value columns, and a
-    # `-4:` slice would shift the whole frame left.
     KEY = ["Image type", "Feature Class", "Feature Name"]
     cols = [str(c).strip() for c in df.columns]
     df.columns = cols
@@ -35,7 +32,7 @@ def parse_pyradiomics_csv(filepath: Path) -> dict:
         seg = [c for c in cols if c not in KEY]
         if not seg:
             raise ValueError(f"{filepath.name}: no segment/value column")
-        df = df[KEY + [seg[0]]]                  # segment 1 is the index tumour
+        df = df[KEY + [seg[0]]]
         if len(seg) > 1:
             S.MULTI_SEGMENT.append((filepath.name, len(seg), seg[0]))
     else:
@@ -61,7 +58,7 @@ def image_hash(filepath: Path) -> str:
     d = pd.read_csv(filepath, header=0).iloc[:, :4]
     d.columns = ["it", "cl", "nm", "v"]
     m = d[(d.it == "diagnostics") & (d.cl == "Image-original") & (d.nm == "Hash")]
-    return str(m.v.iloc[0]) if len(m) else filepath.stem      # no hash -> unique
+    return str(m.v.iloc[0]) if len(m) else filepath.stem
 
 
 def load_from_folder(folder_path: str, verbose=True):

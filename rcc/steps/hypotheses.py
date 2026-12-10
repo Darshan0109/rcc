@@ -52,7 +52,7 @@ def h1_within_mpuh():
                 H1_AUCS[(kind, s)].append(roc_auc_score(S.y, probs[s][r]))
             print(f"  H1 {kind}: repeat {r + 1}/{n_rep} done", flush=True)
         for s in cfg.SET_ORDER:
-            H1_PROB[(kind, s)] = probs[s].mean(0)         # each patient: mean over repeats
+            H1_PROB[(kind, s)] = probs[s].mean(0)
 
     rows = []
     for kind in ["LR", "RF"]:
@@ -78,7 +78,6 @@ def h1_within_mpuh():
     print(h1_internal.to_string(index=False))
     h1_internal.to_csv(S.OUT / "table29_h1_internal.csv", index=False)
 
-    # one-degree-of-freedom test: out-of-fold texture score added to the attenuation model
     lrt_rows = []
     for kind in ["LR", "RF"]:
         for s in ["Texture only", "Radiomic set"]:
@@ -119,7 +118,6 @@ def h2_within_mpuh():
     h2.to_csv(S.OUT / "table31_h2_predicted_shift.csv", index=False)
     print("\nXGBoost in 'SMOTE + class_weight' is corrected twice, so its predicted shift is 2 x logit(pi).")
 
-    # MLP check: is the drop without SMOTE caused by early stopping?
     mlp_rows = []
     for es in [True, False]:
         for arm in ["SMOTE only", "neither"]:

@@ -20,7 +20,6 @@ os.makedirs(OUT_DIR, exist_ok=True); os.makedirs(WORK, exist_ok=True)
 OUT_CSV = pathlib.Path(OUT_DIR) / f"{COHORT}_m45.csv"
 
 FEATURES = {"shape": ["Elongation", "Flatness", "LeastAxisLength", "MajorAxisLength", "Maximum2DDiameterColumn", "Maximum2DDiameterRow", "Maximum2DDiameterSlice", "Maximum3DDiameter", "MeshVolume", "MinorAxisLength", "Sphericity", "SurfaceArea", "SurfaceVolumeRatio", "VoxelVolume"], "firstorder": ["10Percentile", "90Percentile", "Energy", "Entropy", "InterquartileRange", "Kurtosis", "Maximum", "MeanAbsoluteDeviation", "Mean", "Median", "Minimum", "Range", "RobustMeanAbsoluteDeviation", "RootMeanSquared", "Skewness", "TotalEnergy", "Uniformity", "Variance"], "glcm": ["Autocorrelation", "ClusterProminence", "ClusterShade", "ClusterTendency", "Contrast", "Correlation", "DifferenceAverage", "DifferenceEntropy", "DifferenceVariance", "Id", "Idm", "Idmn", "Idn", "Imc1", "Imc2", "InverseVariance", "JointAverage", "JointEnergy", "JointEntropy", "MCC", "MaximumProbability", "SumAverage", "SumEntropy", "SumSquares"], "gldm": ["DependenceEntropy", "DependenceNonUniformity", "DependenceNonUniformityNormalized", "DependenceVariance", "GrayLevelNonUniformity", "GrayLevelVariance", "HighGrayLevelEmphasis", "LargeDependenceEmphasis", "LargeDependenceHighGrayLevelEmphasis", "LargeDependenceLowGrayLevelEmphasis", "LowGrayLevelEmphasis", "SmallDependenceEmphasis", "SmallDependenceHighGrayLevelEmphasis", "SmallDependenceLowGrayLevelEmphasis"], "glrlm": ["GrayLevelNonUniformity", "GrayLevelNonUniformityNormalized", "GrayLevelVariance", "HighGrayLevelRunEmphasis", "LongRunEmphasis", "LongRunHighGrayLevelEmphasis", "LongRunLowGrayLevelEmphasis", "LowGrayLevelRunEmphasis", "RunEntropy", "RunLengthNonUniformity", "RunLengthNonUniformityNormalized", "RunPercentage", "RunVariance", "ShortRunEmphasis", "ShortRunHighGrayLevelEmphasis", "ShortRunLowGrayLevelEmphasis"], "glszm": ["GrayLevelNonUniformity", "GrayLevelNonUniformityNormalized", "GrayLevelVariance", "HighGrayLevelZoneEmphasis", "LargeAreaEmphasis", "LargeAreaHighGrayLevelEmphasis", "LargeAreaLowGrayLevelEmphasis", "LowGrayLevelZoneEmphasis", "SizeZoneNonUniformity", "SizeZoneNonUniformityNormalized", "SmallAreaEmphasis", "SmallAreaHighGrayLevelEmphasis", "SmallAreaLowGrayLevelEmphasis", "ZoneEntropy", "ZonePercentage", "ZoneVariance"]}
-# Same settings as the original extraction except resampledPixelSpacing
 SETTINGS = {"minimumROIDimensions": 2, "minimumROISize": None, "normalize": False,
             "normalizeScale": 1, "removeOutliers": None, "resampledPixelSpacing": [ISO_MM] * 3,
             "interpolator": "sitkBSpline", "preCrop": False, "padDistance": 5,
@@ -34,11 +33,11 @@ EXT.disableAllFeatures(); EXT.enableFeaturesByName(**FEATURES)
 
 def read_image(path):
     p = pathlib.Path(path)
-    if p.is_dir():                                      # DICOM series
+    if p.is_dir():
         r = sitk.ImageSeriesReader(); r.SetFileNames(r.GetGDCMSeriesFileNames(str(p)))
         return r.Execute()
     im = sitk.ReadImage(str(p))
-    if im.GetNumberOfComponentsPerPixel() > 1:          # Slicer .seg.nrrd with several layers
+    if im.GetNumberOfComponentsPerPixel() > 1:
         im = sitk.VectorIndexSelectionCast(im, 0)
     return im
 
@@ -126,7 +125,7 @@ for i, (case, img_path, mask_path) in enumerate(jobs, 1):
             seg = on_image_grid(sitk.ReadImage(f"{KITS23_REPO}/dataset/{case}/segmentation.nii.gz"), img)
             s = sitk.GetArrayFromImage(seg)
             if KITS_KIDNEY == "label":
-                row = one_case(case, img, seg == 2, kidney=(s == 1), aorta=None)   # 1 kidney, 2 tumour
+                row = one_case(case, img, seg == 2, kidney=(s == 1), aorta=None)
             else:
                 row = one_case(case, img, seg == 2)
             dst.unlink(missing_ok=True)

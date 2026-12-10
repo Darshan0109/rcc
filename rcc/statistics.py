@@ -130,12 +130,11 @@ def hosmer_lemeshow(y_true, y_prob, g=5):
     t = df.groupby("bin").agg(op=("y", "sum"), on=("y", lambda x: (1 - x).sum()),
                               ep=("p", "sum"), en=("p", lambda x: (1 - x).sum()))
     if (t.ep < 1).any() or (t.en < 1).any():
-        return np.nan, np.nan          # expected counts too small for chi-square
+        return np.nan, np.nan
     chi2 = (((t.op - t.ep) ** 2 / t.ep) + ((t.on - t.en) ** 2 / t.en)).sum()
     return chi2, 1 - stats.chi2.cdf(chi2, df=nbins - 2)
 
 
-# paired DeLong (Sun & Xu fast midrank)
 def _midrank(x):
     J = np.argsort(x); Z = x[J]; N = len(x)
     T = np.zeros(N, float); i = 0
@@ -169,7 +168,7 @@ def delong_test(y_true, pa, pb):
     """Paired DeLong for two correlated ROC curves. Returns (z, p).
     """
     y_true = np.asarray(y_true)
-    order = np.argsort(-y_true, kind="mergesort")          # positives first, stable
+    order = np.argsort(-y_true, kind="mergesort")
     m = int(y_true.sum())
     preds = np.vstack([np.asarray(pa, float)[order], np.asarray(pb, float)[order]])
     aucs, cov = _delong_cov(preds, m)
@@ -234,7 +233,6 @@ def run_stats(results, prob_store, ref_by=cfg.REF_BY):
     n_test = len(yt) / cfg.N_FOLDS
     n_train = len(yt) - n_test
 
-    # DeLong, PRIMARY, Bonferroni-adjusted over the k comparisons
     dl = []
     for n in names:
         if n == best:
@@ -250,7 +248,6 @@ def run_stats(results, prob_store, ref_by=cfg.REF_BY):
                    "Sig": "Yes" if pb < 0.05 else "No"})
     dl_df = pd.DataFrame(dl)
 
-    # Wilcoxon on fold estimates, plus the dependence correction
     floor = 2.0 ** -(n_obs - 1)
     rows = []
     for n in names:
@@ -274,7 +271,6 @@ def run_stats(results, prob_store, ref_by=cfg.REF_BY):
     print(f"\n[STATS] exact Wilcoxon two-sided p floor at n={n_obs}: {floor:.4g} "
           f"(at n=5 it was {2.0**-4:.4f}, above 0.05 before any correction)")
 
-    # calibration
     cal = []
     for n in names:
         yp = np.array(prob_store[n]["y_prob"])

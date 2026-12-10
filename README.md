@@ -21,8 +21,6 @@ rcc/
     setup.py  cohort.py  benchmark.py  hypotheses.py  kits23.py  reverse.py  sensitivity.py
 scripts/
   extract_m45_features.py   re-extraction for the cortex-normalisation and resampling analyses
-notebooks/
-  RCC_pipeline.ipynb        runs the steps with the narrative of the paper
 tools/
   compare_results.py        compares two results folders table by table
 ```
@@ -36,16 +34,23 @@ No patient data are included in this repository.
 
 ## Running
 
-**Colab.** Open `notebooks/RCC_pipeline.ipynb` in Google Colab and choose *Runtime → Run all*. The first cell clones this repository and installs the pinned requirements.
+**Colab.** In a new notebook:
+
+```
+!git clone https://github.com/Darshan0109/rcc.git
+%cd rcc
+!pip -q install -r requirements.txt
+!python -m rcc.pipeline
+```
 
 **Locally.**
 
 ```bash
 pip install -r requirements.txt
-python -m rcc.pipeline                # every step, in order
+python -m rcc.pipeline
 ```
 
-Set paths in `rcc/config.py` (`DATA_DIR`, `KITS_CSV`) or before running, e.g. `cfg.KITS_CSV = "..."`. Tables, figures and `versions.json` are written to `results/`.
+Set the paths in `rcc/config.py` (`DATA_DIR`, `KITS_CSV`) before running. Tables, figures and `versions.json` are written to `results/`.
 
 ## Reproducibility
 
